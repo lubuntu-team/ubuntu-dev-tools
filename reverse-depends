@@ -197,7 +197,7 @@ def display_verbose(package, values):
         Logger.info(line)
         if package in visited:
             return
-        visited = visited.copy().add(package)
+        visited = visited | {package}
         data = values.get(package)
         if data:
             offset = offset + 1
