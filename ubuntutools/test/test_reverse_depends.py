@@ -39,6 +39,13 @@ reverse_depends = _load_reverse_depends()
 class DisplayVerboseTestCase(unittest.TestCase):
     """Tests for display_verbose output when no reverse dependencies are found"""
 
+    @staticmethod
+    def _format_calls(mock_info):
+        return [
+            c.args[0] % c.args[1:] if len(c.args) > 1 else c.args[0]
+            for c in mock_info.call_args_list
+        ]
+
     def test_no_results_at_all(self):
         """Empty values dict prints 'No reverse dependencies found'"""
         with mock.patch.object(reverse_depends.Logger, "info") as mock_info:
@@ -68,6 +75,135 @@ class DisplayVerboseTestCase(unittest.TestCase):
         self.assertFalse(
             any("No reverse dependencies found" in c for c in calls),
             "Should not print 'no rdeps' message when results exist",
+        )
+
+    def test_arch_all_mixed_with_arch_any(self):
+        """Arch-All packages get [all] and do not pollute all_archs"""
+        values = {
+            "libswt-gtk-4-jni": {
+                "Reverse-Depends": [
+                    {"Package": "libswt-gtk-4-java", "Architectures": ["amd64", "arm64", "s390x"]},
+                    {"Package": "only-amd64-pkg", "Architectures": ["amd64"]},
+                    {
+                        "Package": "stegosuite",
+                        "Architectures": ["amd64", "arm64", "armhf", "i386", "s390x"],
+                        "Arch-All": True,
+                    },
+                ]
+            }
+        }
+        with mock.patch.object(reverse_depends.Logger, "info") as mock_info:
+            reverse_depends.display_verbose("libswt-gtk-4-jni", values)
+        self.assertEqual(
+            self._format_calls(mock_info),
+            [
+                "Reverse-Depends",
+                "===============",
+                "* libswt-gtk-4-java",
+                "* only-amd64-pkg [amd64]",
+                "* stegosuite [all]",
+                "",
+                "Packages without architectures listed are reverse-dependencies in: "
+                "amd64, arm64, s390x",
+            ],
+        )
+
+    def test_arch_all_single_architecture(self):
+        """Specific-architecture query (-a s390x) displays [all] without Architectures key"""
+        values = {
+            "libswt-webkit-gtk-4-jni": {
+                "Reverse-Depends": [
+                    {"Package": "biglybt", "Arch-All": True},
+                    {"Package": "davmail", "Arch-All": True},
+                ],
+                "Reverse-Recommends": [{"Package": "tuxguitar", "Arch-All": True}],
+            }
+        }
+        with mock.patch.object(reverse_depends.Logger, "info") as mock_info:
+            reverse_depends.display_verbose("libswt-webkit-gtk-4-jni", values)
+        self.assertEqual(
+            self._format_calls(mock_info),
+            [
+                "Reverse-Depends",
+                "===============",
+                "* biglybt [all]",
+                "* davmail [all]",
+                "",
+                "Reverse-Recommends",
+                "==================",
+                "* tuxguitar [all]",
+                "",
+            ],
+        )
+
+    def test_only_arch_all_omits_footer(self):
+        """When all rdeps are Arch-All in -a any mode, the all_archs footer is omitted"""
+        values = {
+            "libswt-webkit-gtk-4-jni": {
+                "Reverse-Depends": [
+                    {
+                        "Package": "biglybt",
+                        "Architectures": ["amd64", "arm64", "i386", "s390x"],
+                        "Arch-All": True,
+                    }
+                ]
+            }
+        }
+        with mock.patch.object(reverse_depends.Logger, "info") as mock_info:
+            reverse_depends.display_verbose("libswt-webkit-gtk-4-jni", values)
+        self.assertEqual(
+            self._format_calls(mock_info),
+            ["Reverse-Depends", "===============", "* biglybt [all]", ""],
+        )
+
+    def test_legacy_response_without_arch_all(self):
+        """Responses from an older server without Arch-All remain unchanged"""
+        values = {
+            "pkg-a": {
+                "Reverse-Depends": [
+                    {"Package": "pkg-b", "Architectures": ["amd64", "arm64"]},
+                    {"Package": "pkg-c", "Architectures": ["amd64"]},
+                ]
+            }
+        }
+        with mock.patch.object(reverse_depends.Logger, "info") as mock_info:
+            reverse_depends.display_verbose("pkg-a", values)
+        self.assertEqual(
+            self._format_calls(mock_info),
+            [
+                "Reverse-Depends",
+                "===============",
+                "* pkg-b",
+                "* pkg-c [amd64]",
+                "",
+                "Packages without architectures listed are reverse-dependencies in: amd64, arm64",
+            ],
+        )
+
+    def test_src_dependency_alignment_with_arch_all(self):
+        """src: query with Dependency aligns (for ...) after [all]"""
+        values = {
+            "src:swt4-gtk": {
+                "Reverse-Depends": [
+                    {
+                        "Package": "biglybt",
+                        "Architectures": ["amd64", "i386", "s390x"],
+                        "Arch-All": True,
+                        "Dependency": "libswt-webkit-gtk-4-jni",
+                    }
+                ]
+            }
+        }
+        with mock.patch.object(reverse_depends.Logger, "info") as mock_info:
+            reverse_depends.display_verbose("src:swt4-gtk", values)
+        self.assertEqual(
+            self._format_calls(mock_info),
+            [
+                "Reverse-Depends",
+                "===============",
+                "* biglybt [all]                 (for libswt-webkit-gtk-4-jni)",
+                "",
+            ],
         )
 
 

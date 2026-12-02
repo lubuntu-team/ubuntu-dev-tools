@@ -186,9 +186,11 @@ def display_verbose(package, values):
         Logger.info("No reverse dependencies found with the current filters")
         return
 
-    def log_package(values, package, arch, dependency, visited, offset=0):
+    def log_package(values, package, arch, dependency, visited, arch_all=False, offset=0):
         line = f"{'  ' * offset}* {package}"
-        if all_archs and set(arch) != all_archs:
+        if arch_all:
+            line += " [all]"
+        elif all_archs and set(arch) != all_archs:
             line += f" [{' '.join(sorted(arch))}]"
         if dependency:
             if len(line) < 30:
@@ -209,7 +211,8 @@ def display_verbose(package, values):
                         rdep.get("Architectures", all_archs),
                         rdep.get("Dependency"),
                         visited,
-                        offset,
+                        arch_all=rdep.get("Arch-All", False),
+                        offset=offset,
                     )
 
     all_archs = set()
@@ -217,7 +220,7 @@ def display_verbose(package, values):
     for data in values.values():
         for rdeps in data.values():
             for rdep in rdeps:
-                if "Architectures" in rdep:
+                if "Architectures" in rdep and not rdep.get("Arch-All"):
                     all_archs.update(rdep["Architectures"])
 
     for field, rdeps in values[package].items():
@@ -231,6 +234,7 @@ def display_verbose(package, values):
                 rdep.get("Architectures", all_archs),
                 rdep.get("Dependency"),
                 {package},
+                arch_all=rdep.get("Arch-All", False),
             )
         Logger.info("")
 
