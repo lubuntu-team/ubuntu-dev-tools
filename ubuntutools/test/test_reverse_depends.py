@@ -206,6 +206,40 @@ class DisplayVerboseTestCase(unittest.TestCase):
             ],
         )
 
+    def test_recursive_arch_all(self):
+        """Nested recursive results propagate [all] and stop on cycles"""
+        values = {
+            "pkg-root": {
+                "Reverse-Depends": [{"Package": "pkg-mid", "Architectures": ["amd64", "arm64"]}]
+            },
+            "pkg-mid": {
+                "Reverse-Depends": [
+                    {
+                        "Package": "pkg-leaf",
+                        "Architectures": ["amd64", "arm64", "i386"],
+                        "Arch-All": True,
+                    }
+                ]
+            },
+            "pkg-leaf": {
+                "Reverse-Depends": [{"Package": "pkg-mid", "Architectures": ["amd64", "arm64"]}]
+            },
+        }
+        with mock.patch.object(reverse_depends.Logger, "info") as mock_info:
+            reverse_depends.display_verbose("pkg-root", values)
+        self.assertEqual(
+            self._format_calls(mock_info),
+            [
+                "Reverse-Depends",
+                "===============",
+                "* pkg-mid",
+                "  * pkg-leaf [all]",
+                "    * pkg-mid",
+                "",
+                "Packages without architectures listed are reverse-dependencies in: amd64, arm64",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
