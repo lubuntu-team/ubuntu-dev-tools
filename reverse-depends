@@ -195,7 +195,7 @@ def display_verbose(package, values):
         if dependency:
             if len(line) < 30:
                 line += " " * (30 - len(line))
-                line += f"  (for {dependency})"
+            line += f"  (for {dependency})"
         Logger.info(line)
         if package in visited:
             return

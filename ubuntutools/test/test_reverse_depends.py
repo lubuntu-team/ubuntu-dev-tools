@@ -190,7 +190,13 @@ class DisplayVerboseTestCase(unittest.TestCase):
                         "Architectures": ["amd64", "i386", "s390x"],
                         "Arch-All": True,
                         "Dependency": "libswt-webkit-gtk-4-jni",
-                    }
+                    },
+                    {
+                        "Package": "libeclipse-ui-ide-java",
+                        "Architectures": ["amd64", "i386", "s390x"],
+                        "Arch-All": True,
+                        "Dependency": "libswt-gtk-4-java",
+                    },
                 ]
             }
         }
@@ -202,6 +208,7 @@ class DisplayVerboseTestCase(unittest.TestCase):
                 "Reverse-Depends",
                 "===============",
                 "* biglybt [all]                 (for libswt-webkit-gtk-4-jni)",
+                "* libeclipse-ui-ide-java [all]  (for libswt-gtk-4-java)",
                 "",
             ],
         )
